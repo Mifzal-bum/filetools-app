@@ -1,6 +1,7 @@
 import io
 import zipfile
 from PIL import Image
+import pymupdf  # Untuk convert PDF ke Gambar
 from pypdf import PdfReader, PdfWriter
 import streamlit as st
 
@@ -8,223 +9,288 @@ st.set_page_config(
     page_title="FileTools Pro - Gambar & PDF", page_icon="🛠️", layout="wide"
 )
 
-st.title("🛠️ FileTools Pro: Compress Gambar & Olah PDF")
-st.write(
-    "Tools pribadi serba bisa tanpa iklan untuk kompres gambar satuan/massal dan kelola file PDF."
-)
+# --- SISTEM KUNCI PASSWORD ---
+if "auth_filetools" not in st.session_state:
+    st.session_state["auth_filetools"] = False
 
-# Membuat 3 Tab Fitur Utama
-tab1, tab2, tab3 = st.tabs([
-    "🖼️ Compress 1 Gambar",
-    "🗂️ Batch Gambar (Banyak Sekaligus)",
-    "📄 Gabung & Compress PDF",
+if not st.session_state["auth_filetools"]:
+    st.title("🔒 FileTools Pro Terkunci")
+    st.write("Masukkan password untuk menggunakan tools gambar & PDF.")
+
+    with st.form("login_tools"):
+        pwd = st.text_input("Password", type="password")
+        if st.form_submit_button("Buka Aplikasi"):
+            # Ambil password dari Secrets, jika belum diset default-nya "12345"
+            password_benar = st.secrets.get("app_password", "12345")
+            if pwd == password_benar:
+                st.session_state["auth_filetools"] = True
+                st.rerun()
+            else:
+                st.error("❌ Password salah!")
+    st.stop()
+
+# --- HEADER & TOMBOL LOGOUT ---
+col_head1, col_head2 = st.columns([5, 1])
+with col_head1:
+    st.title("🛠️ FileTools Pro: Konverter Gambar & PDF")
+with col_head2:
+    st.write("")
+    if st.button("🚪 Kunci Web", use_container_width=True):
+        st.session_state["auth_filetools"] = False
+        st.rerun()
+
+# --- 4 TAB FITUR UTAMA ---
+tab1, tab2, tab3, tab4 = st.tabs([
+    "🖼️ Convert & Compress 1 Gambar",
+    "🗂️ Batch Gambar (ZIP)",
+    "🔄 Gambar ↔ PDF (Bolak-Balik)",
+    "📄 Gabung, Compress & Potong PDF",
 ])
 
 # ==========================================
-# TAB 1: COMPRESS 1 GAMBAR (DENGAN PREVIEW)
+# TAB 1: CONVERT & COMPRESS 1 GAMBAR
 # ==========================================
 with tab1:
-    col_set1, col_set2, col_set3 = st.columns(3)
-    with col_set1:
-        fmt_satu = st.selectbox(
-            "Format Output:", ["JPEG", "WEBP", "PNG"], key="fmt1"
-        )
-    with col_set2:
-        kualitas_satu = st.slider("Kualitas (%):", 10, 95, 70, key="qual1")
-    with col_set3:
-        skala_satu = st.slider("Skala Resolusi (%):", 10, 100, 100, key="scale1")
+    st.caption(
+        "Ubah format bebas bolak-balik (JPG ↔ PNG ↔ WEBP) sekaligus kompres ukuran."
+    )
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        fmt1 = st.selectbox("Ubah Format Ke:", ["JPEG", "WEBP", "PNG"], key="f1")
+    with c2:
+        qual1 = st.slider("Kualitas (%):", 10, 95, 75, key="q1")
+    with c3:
+        scale1 = st.slider("Skala Resolusi (%):", 10, 100, 100, key="s1")
 
-    file_satu = st.file_uploader(
-        "Pilih 1 gambar (JPG, PNG, WEBP)",
+    up1 = st.file_uploader(
+        "Upload 1 gambar (JPG, PNG, WEBP)",
         type=["jpg", "jpeg", "png", "webp"],
-        key="up1",
+        key="u1",
     )
 
-    if file_satu:
-        asli_kb = file_satu.size / 1024
-        img_asli = Image.open(file_satu)
+    if up1:
+        asli_kb = up1.size / 1024
+        img_asli = Image.open(up1)
+        img_baru = (
+            img_asli.resize((
+                int(img_asli.width * scale1 / 100),
+                int(img_asli.height * scale1 / 100),
+            ))
+            if scale1 < 100
+            else img_asli.copy()
+        )
 
-        if skala_satu < 100:
-            w = int(img_asli.width * (skala_satu / 100))
-            h = int(img_asli.height * (skala_satu / 100))
-            img_baru = img_asli.resize((w, h))
-        else:
-            img_baru = img_asli.copy()
-
-        if fmt_satu == "JPEG" and img_baru.mode in ("RGBA", "P"):
+        if fmt1 == "JPEG" and img_baru.mode in ("RGBA", "P"):
             img_baru = img_baru.convert("RGB")
 
         buf = io.BytesIO()
-        if fmt_satu == "PNG":
+        if fmt1 == "PNG":
             img_baru.save(buf, format="PNG", optimize=True)
         else:
-            img_baru.save(
-                buf, format=fmt_satu, quality=kualitas_satu, optimize=True
-            )
+            img_baru.save(buf, format=fmt1, quality=qual1, optimize=True)
 
         hasil_bytes = buf.getvalue()
         baru_kb = len(hasil_bytes) / 1024
         hemat = ((asli_kb - baru_kb) / asli_kb) * 100
 
-        c1, c2 = st.columns(2)
-        with c1:
+        col_a, col_b = st.columns(2)
+        with col_a:
             st.image(img_asli, caption="Sebelum", use_container_width=True)
-            st.info(f"Asli: **{asli_kb:.1f} KB**")
-        with c2:
+            st.info(f"Asli: **{asli_kb:.1f} KB** ({up1.type})")
+        with col_b:
             st.image(img_baru, caption="Sesudah", use_container_width=True)
-            st.success(f"Baru: **{baru_kb:.1f} KB** (Hemat **{hemat:.1f}%**)")
+            st.success(
+                f"Baru: **{baru_kb:.1f} KB** ({fmt1}) | Selisih: **{hemat:.1f}%**"
+            )
 
-        nama_out = f"{file_satu.name.rsplit('.', 1)[0]}_compressed.{fmt_satu.lower()}"
+        nama_out = f"{up1.name.rsplit('.', 1)[0]}_converted.{fmt1.lower()}"
         st.download_button(
             f"⬇️ Download {nama_out}",
             hasil_bytes,
             nama_out,
-            f"image/{fmt_satu.lower()}",
+            f"image/{fmt1.lower()}",
             use_container_width=True,
         )
 
 # ==========================================
-# TAB 2: BATCH COMPRESS BANYAK GAMBAR (ZIP)
+# TAB 2: BATCH BANYAK GAMBAR (ZIP)
 # ==========================================
 with tab2:
-    st.subheader("Kompres Puluhan Gambar Sekaligus Jadi 1 File ZIP")
-    b_col1, b_col2, b_col3 = st.columns(3)
-    with b_col1:
-        fmt_batch = st.selectbox(
-            "Ubah Semua Ke:", ["JPEG", "WEBP", "PNG"], key="fmt2"
+    st.caption(
+        "Convert & kompres puluhan gambar sekaligus menjadi 1 file ZIP."
+    )
+    bc1, bc2, bc3 = st.columns(3)
+    with bc1:
+        fmt2 = st.selectbox(
+            "Ubah Semua Ke:", ["JPEG", "WEBP", "PNG"], key="f2"
         )
-    with b_col2:
-        kualitas_batch = st.slider("Kualitas (%):", 10, 95, 70, key="qual2")
-    with b_col3:
-        skala_batch = st.slider(
-            "Skala Resolusi (%):", 10, 100, 100, key="scale2"
-        )
+    with bc2:
+        qual2 = st.slider("Kualitas (%):", 10, 95, 75, key="q2")
+    with bc3:
+        scale2 = st.slider("Skala Resolusi (%):", 10, 100, 100, key="s2")
 
-    files_batch = st.file_uploader(
-        "Pilih banyak gambar sekaligus (bisa blok banyak file)",
+    up2 = st.file_uploader(
+        "Pilih banyak gambar sekaligus",
         type=["jpg", "jpeg", "png", "webp"],
         accept_multiple_files=True,
-        key="up2",
+        key="u2",
     )
 
-    if files_batch:
-        total_asli = sum(f.size for f in files_batch) / 1024
-        zip_buffer = io.BytesIO()
-
-        with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-            for f in files_batch:
+    if up2:
+        total_asli = sum(f.size for f in up2) / 1024
+        zip_buf = io.BytesIO()
+        with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            for f in up2:
                 img = Image.open(f)
-                if skala_batch < 100:
+                if scale2 < 100:
                     img = img.resize((
-                        int(img.width * (skala_batch / 100)),
-                        int(img.height * (skala_batch / 100)),
+                        int(img.width * scale2 / 100),
+                        int(img.height * scale2 / 100),
                     ))
-                if fmt_batch == "JPEG" and img.mode in ("RGBA", "P"):
+                if fmt2 == "JPEG" and img.mode in ("RGBA", "P"):
                     img = img.convert("RGB")
 
-                img_buf = io.BytesIO()
-                if fmt_batch == "PNG":
-                    img.save(img_buf, format="PNG", optimize=True)
+                ibuf = io.BytesIO()
+                if fmt2 == "PNG":
+                    img.save(ibuf, format="PNG", optimize=True)
                 else:
-                    img.save(
-                        img_buf,
-                        format=fmt_batch,
-                        quality=kualitas_batch,
-                        optimize=True,
-                    )
-
-                nama_item = (
-                    f"{f.name.rsplit('.', 1)[0]}_min.{fmt_batch.lower()}"
+                    img.save(ibuf, format=fmt2, quality=qual2, optimize=True)
+                zf.writestr(
+                    f"{f.name.rsplit('.', 1)[0]}.{fmt2.lower()}", ibuf.getvalue()
                 )
-                zf.writestr(nama_item, img_buf.getvalue())
 
-        zip_bytes = zip_buffer.getvalue()
-        total_baru = len(zip_bytes) / 1024
-        hemat_batch = ((total_asli - total_baru) / total_asli) * 100
-
+        zip_bytes = zip_buf.getvalue()
         st.success(
-            f"✅ **{len(files_batch)} gambar** selesai dikompres! "
-            f"Total Awal: **{total_asli:.1f} KB** ➡️ Total ZIP: **{total_baru:.1f} KB** (Hemat **{hemat_batch:.1f}%**)"
+            f"✅ **{len(up2)} gambar** selesai diubah ke **{fmt2}**! Total ZIP: **{len(zip_bytes)/1024:.1f} KB**"
         )
         st.download_button(
-            "📦 Download Semua Gambar (.ZIP)",
+            "📦 Download Semua (.ZIP)",
             zip_bytes,
-            "hasil_compress_gambar.zip",
+            "batch_gambar.zip",
             "application/zip",
             use_container_width=True,
         )
 
 # ==========================================
-# TAB 3: GABUNG & COMPRESS FILE PDF
+# TAB 3: GAMBAR <-> PDF (BOLAK-BALIK)
 # ==========================================
 with tab3:
-    mode_pdf = st.radio(
-        "Pilih Mode PDF:",
-        ["🔗 Gabung Banyak PDF Jadi Satu", "🗜️ Compress Ukuran 1 PDF"],
+    arah = st.radio(
+        "Pilih Arah Konversi:",
+        [
+            "🖼️ Gambar (JPG/PNG/WEBP) ➡️ PDF",
+            "📄 PDF ➡️ Gambar (JPG/PNG ZIP)",
+        ],
         horizontal=True,
     )
 
-    if mode_pdf == "🔗 Gabung Banyak PDF Jadi Satu":
-        pdf_files = st.file_uploader(
-            "Upload 2 atau lebih file PDF (urutan sesuai file yang dipilih)",
-            type=["pdf"],
+    if arah == "🖼️ Gambar (JPG/PNG/WEBP) ➡️ PDF":
+        imgs_to_pdf = st.file_uploader(
+            "Upload 1 atau banyak gambar untuk dijadikan 1 file PDF",
+            type=["jpg", "jpeg", "png", "webp"],
             accept_multiple_files=True,
-            key="pdf_merge",
+            key="img2pdf",
         )
-        if pdf_files and len(pdf_files) >= 2:
-            if st.button("🚀 Gabungkan PDF Sekarang"):
-                writer = PdfWriter()
-                for pdf in pdf_files:
-                    writer.append(pdf)
+        if imgs_to_pdf:
+            if st.button("🚀 Ubah Jadi PDF Sekarang"):
+                list_rgb = []
+                for file_img in imgs_to_pdf:
+                    im = Image.open(file_img).convert("RGB")
+                    list_rgb.append(im)
 
-                out_pdf = io.BytesIO()
-                writer.write(out_pdf)
-                writer.close()
-
+                pdf_out = io.BytesIO()
+                list_rgb[0].save(
+                    pdf_out,
+                    format="PDF",
+                    save_all=True,
+                    append_images=list_rgb[1:],
+                )
                 st.success(
-                    f"Berhasil menggabungkan {len(pdf_files)} file PDF!"
+                    f"Berhasil membuat PDF berisi **{len(list_rgb)} halaman**!"
                 )
                 st.download_button(
-                    "⬇️ Download PDF Gabungan",
-                    out_pdf.getvalue(),
-                    "dokumen_gabungan.pdf",
+                    "⬇️ Download File PDF",
+                    pdf_out.getvalue(),
+                    "gambar_ke_pdf.pdf",
                     "application/pdf",
                     use_container_width=True,
                 )
-        elif pdf_files:
-            st.warning("Pilih minimal 2 file PDF untuk digabungkan.")
 
     else:
-        single_pdf = st.file_uploader(
-            "Upload 1 file PDF untuk dikompres", type=["pdf"], key="pdf_comp"
+        pdf_to_img = st.file_uploader(
+            "Upload 1 file PDF untuk diekstrak setiap halamannya menjadi gambar",
+            type=["pdf"],
+            key="pdf2img",
         )
-        if single_pdf:
-            asli_pdf_kb = single_pdf.size / 1024
-            reader = PdfReader(single_pdf)
+        fmt_ekstrak = st.selectbox(
+            "Format Gambar Output:", ["JPEG", "PNG"], key="fmt_ex"
+        )
+        if pdf_to_img:
+            if st.button("🚀 Ekstrak PDF Jadi Gambar"):
+                doc = pymupdf.open(stream=pdf_to_img.read(), filetype="pdf")
+                zip_img_buf = io.BytesIO()
+                with zipfile.ZipFile(
+                    zip_img_buf, "w", zipfile.ZIP_DEFLATED
+                ) as zf:
+                    for i, page in enumerate(doc):
+                        pix = page.get_pixmap(dpi=150)
+                        img_data = pix.tobytes(fmt_ekstrak.lower())
+                        zf.writestr(
+                            f"halaman_{i+1}.{fmt_ekstrak.lower()}", img_data
+                        )
+
+                st.success(
+                    f"Berhasil mengekstrak **{len(doc)} halaman** menjadi {fmt_ekstrak}!"
+                )
+                st.download_button(
+                    "📦 Download Semua Halaman (.ZIP)",
+                    zip_img_buf.getvalue(),
+                    "pdf_ke_gambar.zip",
+                    "application/zip",
+                    use_container_width=True,
+                )
+
+# ==========================================
+# TAB 4: GABUNG, COMPRESS & HAPUS HALAMAN PDF
+# ==========================================
+with tab4:
+    aksi_pdf = st.radio(
+        "Pilih Alat PDF:",
+        [
+            "🔗 Gabung Banyak PDF",
+            "🗜️ Compress Ukuran PDF",
+            "✂️ Hapus Halaman Tertentu",
+        ],
+        horizontal=True,
+    )
+
+    if aksi_pdf == "🔗 Gabung Banyak PDF":
+        pdfs = st.file_uploader(
+            "Upload minimal 2 file PDF",
+            type=["pdf"],
+            accept_multiple_files=True,
+            key="merge_pdf",
+        )
+        if pdfs and len(pdfs) >= 2 and st.button("🚀 Gabungkan PDF"):
             writer = PdfWriter()
-
-            for page in reader.pages:
-                page.compress_content_streams()  # Kompres aliran data konten PDF
-                writer.add_page(page)
-
-            # Kompres gambar di dalam halaman PDF jika ada
-            for page in writer.pages:
-                for img in page.images:
-                    img.replace(img.image, quality=60)
-
-            comp_pdf_buf = io.BytesIO()
-            writer.write(comp_pdf_buf)
-            hasil_pdf_bytes = comp_pdf_buf.getvalue()
-            baru_pdf_kb = len(hasil_pdf_bytes) / 1024
-
-            st.info(
-                f"Ukuran Awal: **{asli_pdf_kb:.1f} KB** ➡️ Ukuran Baru: **{baru_pdf_kb:.1f} KB**"
-            )
-            nama_pdf_out = f"{single_pdf.name.rsplit('.', 1)[0]}_compressed.pdf"
+            for p in pdfs:
+                writer.append(p)
+            out = io.BytesIO()
+            writer.write(out)
             st.download_button(
-                f"⬇️ Download {nama_pdf_out}",
-                hasil_pdf_bytes,
-                nama_pdf_out,
+                "⬇️ Download PDF Gabungan",
+                out.getvalue(),
+                "pdf_gabungan.pdf",
                 "application/pdf",
                 use_container_width=True,
             )
+
+    elif aksi_pdf == "🗜️ Compress Ukuran PDF":
+        p_comp = st.file_uploader(
+            "Upload 1 file PDF", type=["pdf"], key="comp_pdf"
+        )
+        if p_comp:
+            awal_kb = p_comp.size / 1024
+            reader = PdfReader(p_comp)
+            writer = PdfWriter()
+            for page in reader.pages:
