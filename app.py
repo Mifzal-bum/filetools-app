@@ -1,12 +1,13 @@
 import io
 import zipfile
 from PIL import Image
-import pymupdf  # Untuk convert PDF ke Gambar
+import pymupdf
 from pypdf import PdfReader, PdfWriter
+import qrcode
 import streamlit as st
 
 st.set_page_config(
-    page_title="FileTools Pro - Gambar & PDF", page_icon="🛠️", layout="wide"
+    page_title="FileTools Pro - Gambar, PDF & QR", page_icon="🛠️", layout="wide"
 )
 
 # --- SISTEM KUNCI PASSWORD ---
@@ -15,12 +16,11 @@ if "auth_filetools" not in st.session_state:
 
 if not st.session_state["auth_filetools"]:
     st.title("🔒 FileTools Pro Terkunci")
-    st.write("Masukkan password untuk menggunakan tools gambar & PDF.")
+    st.write("Masukkan password untuk menggunakan tools gambar, PDF & QR.")
 
     with st.form("login_tools"):
         pwd = st.text_input("Password", type="password")
         if st.form_submit_button("Buka Aplikasi"):
-            # Ambil password dari Secrets, jika belum diset default-nya "12345"
             password_benar = st.secrets.get("app_password", "12345")
             if pwd == password_benar:
                 st.session_state["auth_filetools"] = True
@@ -32,19 +32,20 @@ if not st.session_state["auth_filetools"]:
 # --- HEADER & TOMBOL LOGOUT ---
 col_head1, col_head2 = st.columns([5, 1])
 with col_head1:
-    st.title("🛠️ FileTools Pro: Konverter Gambar & PDF")
+    st.title("🛠️ FileTools Pro: Konverter Gambar, PDF & QR")
 with col_head2:
     st.write("")
     if st.button("🚪 Kunci Web", use_container_width=True):
         st.session_state["auth_filetools"] = False
         st.rerun()
 
-# --- 4 TAB FITUR UTAMA ---
-tab1, tab2, tab3, tab4 = st.tabs([
+# --- 5 TAB FITUR UTAMA ---
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "🖼️ Convert & Compress 1 Gambar",
     "🗂️ Batch Gambar (ZIP)",
     "🔄 Gambar ↔ PDF (Bolak-Balik)",
     "📄 Gabung, Compress & Potong PDF",
+    "📱 QR Code Generator",
 ])
 
 # ==========================================
@@ -137,7 +138,6 @@ with tab2:
     )
 
     if up2:
-        total_asli = sum(f.size for f in up2) / 1024
         zip_buf = io.BytesIO()
         with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
             for f in up2:
@@ -191,30 +191,27 @@ with tab3:
             accept_multiple_files=True,
             key="img2pdf",
         )
-        if imgs_to_pdf:
-            if st.button("🚀 Ubah Jadi PDF Sekarang"):
-                list_rgb = []
-                for file_img in imgs_to_pdf:
-                    im = Image.open(file_img).convert("RGB")
-                    list_rgb.append(im)
-
-                pdf_out = io.BytesIO()
-                list_rgb[0].save(
-                    pdf_out,
-                    format="PDF",
-                    save_all=True,
-                    append_images=list_rgb[1:],
-                )
-                st.success(
-                    f"Berhasil membuat PDF berisi **{len(list_rgb)} halaman**!"
-                )
-                st.download_button(
-                    "⬇️ Download File PDF",
-                    pdf_out.getvalue(),
-                    "gambar_ke_pdf.pdf",
-                    "application/pdf",
-                    use_container_width=True,
-                )
+        if imgs_to_pdf and st.button("🚀 Ubah Jadi PDF Sekarang"):
+            list_rgb = [
+                Image.open(file_img).convert("RGB") for file_img in imgs_to_pdf
+            ]
+            pdf_out = io.BytesIO()
+            list_rgb[0].save(
+                pdf_out,
+                format="PDF",
+                save_all=True,
+                append_images=list_rgb[1:],
+            )
+            st.success(
+                f"Berhasil membuat PDF berisi **{len(list_rgb)} halaman**!"
+            )
+            st.download_button(
+                "⬇️ Download File PDF",
+                pdf_out.getvalue(),
+                "gambar_ke_pdf.pdf",
+                "application/pdf",
+                use_container_width=True,
+            )
 
     else:
         pdf_to_img = st.file_uploader(
@@ -225,30 +222,27 @@ with tab3:
         fmt_ekstrak = st.selectbox(
             "Format Gambar Output:", ["JPEG", "PNG"], key="fmt_ex"
         )
-        if pdf_to_img:
-            if st.button("🚀 Ekstrak PDF Jadi Gambar"):
-                doc = pymupdf.open(stream=pdf_to_img.read(), filetype="pdf")
-                zip_img_buf = io.BytesIO()
-                with zipfile.ZipFile(
-                    zip_img_buf, "w", zipfile.ZIP_DEFLATED
-                ) as zf:
-                    for i, page in enumerate(doc):
-                        pix = page.get_pixmap(dpi=150)
-                        img_data = pix.tobytes(fmt_ekstrak.lower())
-                        zf.writestr(
-                            f"halaman_{i+1}.{fmt_ekstrak.lower()}", img_data
-                        )
+        if pdf_to_img and st.button("🚀 Ekstrak PDF Jadi Gambar"):
+            doc = pymupdf.open(stream=pdf_to_img.read(), filetype="pdf")
+            zip_img_buf = io.BytesIO()
+            with zipfile.ZipFile(zip_img_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for i, page in enumerate(doc):
+                    pix = page.get_pixmap(dpi=150)
+                    img_data = pix.tobytes(fmt_ekstrak.lower())
+                    zf.writestr(
+                        f"halaman_{i+1}.{fmt_ekstrak.lower()}", img_data
+                    )
 
-                st.success(
-                    f"Berhasil mengekstrak **{len(doc)} halaman** menjadi {fmt_ekstrak}!"
-                )
-                st.download_button(
-                    "📦 Download Semua Halaman (.ZIP)",
-                    zip_img_buf.getvalue(),
-                    "pdf_ke_gambar.zip",
-                    "application/zip",
-                    use_container_width=True,
-                )
+            st.success(
+                f"Berhasil mengekstrak **{len(doc)} halaman** menjadi {fmt_ekstrak}!"
+            )
+            st.download_button(
+                "📦 Download Semua Halaman (.ZIP)",
+                zip_img_buf.getvalue(),
+                "pdf_ke_gambar.zip",
+                "application/zip",
+                use_container_width=True,
+            )
 
 # ==========================================
 # TAB 4: GABUNG, COMPRESS & HAPUS HALAMAN PDF
@@ -294,3 +288,12 @@ with tab4:
             reader = PdfReader(p_comp)
             writer = PdfWriter()
             for page in reader.pages:
+                page.compress_content_streams()
+                writer.add_page(page)
+            for page in writer.pages:
+                for img in page.images:
+                    img.replace(img.image, quality=60)
+            out_c = io.BytesIO()
+            writer.write(out_c)
+            baru_kb = len(out_c.getvalue()) / 1024
+            st.info(
