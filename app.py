@@ -1,6 +1,6 @@
 import io
 import zipfile
-from PIL import Image
+from PIL import Image, ImageEnhance
 import pymupdf
 from pypdf import PdfReader, PdfWriter
 import qrcode
@@ -34,7 +34,7 @@ with col_h2:
         st.rerun()
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "🖼️ Convert & Compress 1 Gambar",
+    "🖼️ Edit, Pertajam & Compress 1 Gambar",
     "🗂️ Batch Gambar (ZIP)",
     "🔄 Gambar ↔ PDF",
     "📄 Kelola PDF",
@@ -42,16 +42,31 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 with tab1:
+    st.caption("Atur format, kompresi, ketajaman, kecerahan, dan kontras gambar dalam satu layar.")
     c1, c2, c3 = st.columns(3)
     fmt1 = c1.selectbox("Format Output:", ["JPEG", "WEBP", "PNG"], key="f1")
-    qual1 = c2.slider("Kualitas (%):", 10, 95, 75, key="q1")
+    qual1 = c2.slider("Kualitas Kompresi (%):", 10, 95, 80, key="q1")
     scale1 = c3.slider("Skala Resolusi (%):", 10, 100, 100, key="s1")
+
+    e1, e2, e3 = st.columns(3)
+    tajam = e1.slider("✨ Ketajaman (Sharpness):", 0.0, 3.0, 1.0, 0.1, help="1.0 = normal, >1.0 = lebih tajam")
+    cerah = e2.slider("☀️ Kecerahan (Brightness):", 0.5, 1.5, 1.0, 0.05)
+    kontras = e3.slider("🌓 Kontras (Contrast):", 0.5, 1.5, 1.0, 0.05)
 
     up1 = st.file_uploader("Upload 1 gambar", type=["jpg", "jpeg", "png", "webp"], key="u1")
     if up1:
         asli_kb = up1.size / 1024
         img_asli = Image.open(up1)
         img_baru = img_asli.resize((int(img_asli.width * scale1 / 100), int(img_asli.height * scale1 / 100))) if scale1 < 100 else img_asli.copy()
+
+        # Terapkan Pertajam, Kecerahan & Kontras
+        if tajam != 1.0:
+            img_baru = ImageEnhance.Sharpness(img_baru).enhance(tajam)
+        if cerah != 1.0:
+            img_baru = ImageEnhance.Brightness(img_baru).enhance(cerah)
+        if kontras != 1.0:
+            img_baru = ImageEnhance.Contrast(img_baru).enhance(kontras)
+
         if fmt1 == "JPEG" and img_baru.mode in ("RGBA", "P"):
             img_baru = img_baru.convert("RGB")
 
@@ -71,7 +86,7 @@ with tab1:
         col_b.image(img_baru, caption="Sesudah", use_container_width=True)
         col_b.success(f"Baru: **{baru_kb:.1f} KB** | Selisih: **{hemat:.1f}%**")
 
-        nama_out = f"{up1.name.rsplit('.', 1)[0]}_converted.{fmt1.lower()}"
+        nama_out = f"{up1.name.rsplit('.', 1)[0]}_edited.{fmt1.lower()}"
         st.download_button(f"⬇️ Download {nama_out}", hasil_bytes, nama_out, f"image/{fmt1.lower()}", use_container_width=True)
 
 with tab2:
