@@ -24,6 +24,12 @@ if not st.session_state["auth_filetools"]:
                 st.error("❌ Password salah!")
     st.stop()
 
+# --- INISIALISASI NILAI SLIDER TAB 1 ---
+if "q1" not in st.session_state:
+    st.session_state.update(
+        {"q1": 80, "s1": 100, "tajam1": 1.0, "cerah1": 1.0, "kontras1": 1.0}
+    )
+
 col_h1, col_h2 = st.columns([5, 1])
 with col_h1:
     st.title("🛠️ FileTools Pro: Konverter Gambar, PDF & QR")
@@ -42,24 +48,74 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 with tab1:
-    st.caption("Atur format, kompresi, ketajaman, kecerahan, dan kontras gambar dalam satu layar.")
+    st.caption(
+        "Pilih tombol Preset 1-Klik di bawah atau geser slider secara manual sesuai selera."
+    )
+
+    # --- TOMBOL PRESET CEPAT ---
+    p1, p2, p3 = st.columns(3)
+    if p1.button(
+        "✨ Preset: Auto HD (Foto Jernih)", use_container_width=True
+    ):
+        st.session_state.update({
+            "q1": 95,
+            "s1": 100,
+            "tajam1": 1.6,
+            "cerah1": 1.02,
+            "kontras1": 1.12,
+        })
+        st.rerun()
+
+    if p2.button(
+        "📄 Preset: Scan Dokumen Jernih", use_container_width=True
+    ):
+        st.session_state.update({
+            "q1": 95,
+            "s1": 100,
+            "tajam1": 2.2,
+            "cerah1": 1.05,
+            "kontras1": 1.25,
+        })
+        st.rerun()
+
+    if p3.button("🔄 Reset ke Normal (1.0)", use_container_width=True):
+        st.session_state.update({
+            "q1": 80,
+            "s1": 100,
+            "tajam1": 1.0,
+            "cerah1": 1.0,
+            "kontras1": 1.0,
+        })
+        st.rerun()
+
+    st.divider()
+
+    # --- SLIDER MANUAL (TERHUBUNG DENGAN PRESET) ---
     c1, c2, c3 = st.columns(3)
     fmt1 = c1.selectbox("Format Output:", ["JPEG", "WEBP", "PNG"], key="f1")
-    qual1 = c2.slider("Kualitas Kompresi (%):", 10, 95, 80, key="q1")
-    scale1 = c3.slider("Skala Resolusi (%):", 10, 100, 100, key="s1")
+    qual1 = c2.slider("Kualitas Kompresi (%):", 10, 95, key="q1")
+    scale1 = c3.slider("Skala Resolusi (%):", 10, 100, key="s1")
 
     e1, e2, e3 = st.columns(3)
-    tajam = e1.slider("✨ Ketajaman (Sharpness):", 0.0, 3.0, 1.0, 0.1, help="1.0 = normal, >1.0 = lebih tajam")
-    cerah = e2.slider("☀️ Kecerahan (Brightness):", 0.5, 1.5, 1.0, 0.05)
-    kontras = e3.slider("🌓 Kontras (Contrast):", 0.5, 1.5, 1.0, 0.05)
+    tajam = e1.slider("✨ Ketajaman (Sharpness):", 0.0, 3.0, step=0.1, key="tajam1")
+    cerah = e2.slider("☀️ Kecerahan (Brightness):", 0.5, 1.5, step=0.05, key="cerah1")
+    kontras = e3.slider("🌓 Kontras (Contrast):", 0.5, 1.5, step=0.05, key="kontras1")
 
-    up1 = st.file_uploader("Upload 1 gambar", type=["jpg", "jpeg", "png", "webp"], key="u1")
+    up1 = st.file_uploader(
+        "Upload 1 gambar", type=["jpg", "jpeg", "png", "webp"], key="u1"
+    )
     if up1:
         asli_kb = up1.size / 1024
         img_asli = Image.open(up1)
-        img_baru = img_asli.resize((int(img_asli.width * scale1 / 100), int(img_asli.height * scale1 / 100))) if scale1 < 100 else img_asli.copy()
+        img_baru = (
+            img_asli.resize((
+                int(img_asli.width * scale1 / 100),
+                int(img_asli.height * scale1 / 100),
+            ))
+            if scale1 < 100
+            else img_asli.copy()
+        )
 
-        # Terapkan Pertajam, Kecerahan & Kontras
         if tajam != 1.0:
             img_baru = ImageEnhance.Sharpness(img_baru).enhance(tajam)
         if cerah != 1.0:
@@ -87,7 +143,13 @@ with tab1:
         col_b.success(f"Baru: **{baru_kb:.1f} KB** | Selisih: **{hemat:.1f}%**")
 
         nama_out = f"{up1.name.rsplit('.', 1)[0]}_edited.{fmt1.lower()}"
-        st.download_button(f"⬇️ Download {nama_out}", hasil_bytes, nama_out, f"image/{fmt1.lower()}", use_container_width=True)
+        st.download_button(
+            f"⬇️ Download {nama_out}",
+            hasil_bytes,
+            nama_out,
+            f"image/{fmt1.lower()}",
+            use_container_width=True,
+        )
 
 with tab2:
     bc1, bc2, bc3 = st.columns(3)
@@ -95,14 +157,22 @@ with tab2:
     qual2 = bc2.slider("Kualitas (%):", 10, 95, 75, key="q2")
     scale2 = bc3.slider("Skala Resolusi (%):", 10, 100, 100, key="s2")
 
-    up2 = st.file_uploader("Pilih banyak gambar sekaligus", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True, key="u2")
+    up2 = st.file_uploader(
+        "Pilih banyak gambar sekaligus",
+        type=["jpg", "jpeg", "png", "webp"],
+        accept_multiple_files=True,
+        key="u2",
+    )
     if up2:
         zip_buf = io.BytesIO()
         with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
             for f in up2:
                 img = Image.open(f)
                 if scale2 < 100:
-                    img = img.resize((int(img.width * scale2 / 100), int(img.height * scale2 / 100)))
+                    img = img.resize((
+                        int(img.width * scale2 / 100),
+                        int(img.height * scale2 / 100),
+                    ))
                 if fmt2 == "JPEG" and img.mode in ("RGBA", "P"):
                     img = img.convert("RGB")
                 ibuf = io.BytesIO()
@@ -110,24 +180,56 @@ with tab2:
                     img.save(ibuf, format="PNG", optimize=True)
                 else:
                     img.save(ibuf, format=fmt2, quality=qual2, optimize=True)
-                zf.writestr(f"{f.name.rsplit('.', 1)[0]}.{fmt2.lower()}", ibuf.getvalue())
+                zf.writestr(
+                    f"{f.name.rsplit('.', 1)[0]}.{fmt2.lower()}", ibuf.getvalue()
+                )
 
         zip_bytes = zip_buf.getvalue()
-        st.success(f"✅ **{len(up2)} gambar** selesai diubah! Total ZIP: **{len(zip_bytes)/1024:.1f} KB**")
-        st.download_button("📦 Download Semua (.ZIP)", zip_bytes, "batch_gambar.zip", "application/zip", use_container_width=True)
+        st.success(
+            f"✅ **{len(up2)} gambar** selesai diubah! Total ZIP: **{len(zip_bytes)/1024:.1f} KB**"
+        )
+        st.download_button(
+            "📦 Download Semua (.ZIP)",
+            zip_bytes,
+            "batch_gambar.zip",
+            "application/zip",
+            use_container_width=True,
+        )
 
 with tab3:
-    arah = st.radio("Pilih Arah Konversi:", ["🖼️ Gambar ➡️ PDF", "📄 PDF ➡️ Gambar (ZIP)"], horizontal=True)
+    arah = st.radio(
+        "Pilih Arah Konversi:",
+        ["🖼️ Gambar ➡️ PDF", "📄 PDF ➡️ Gambar (ZIP)"],
+        horizontal=True,
+    )
     if arah == "🖼️ Gambar ➡️ PDF":
-        imgs_to_pdf = st.file_uploader("Upload gambar", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True, key="img2pdf")
+        imgs_to_pdf = st.file_uploader(
+            "Upload gambar",
+            type=["jpg", "jpeg", "png", "webp"],
+            accept_multiple_files=True,
+            key="img2pdf",
+        )
         if imgs_to_pdf and st.button("🚀 Ubah Jadi PDF"):
             list_rgb = [Image.open(f).convert("RGB") for f in imgs_to_pdf]
             pdf_out = io.BytesIO()
-            list_rgb[0].save(pdf_out, format="PDF", save_all=True, append_images=list_rgb[1:])
+            list_rgb[0].save(
+                pdf_out,
+                format="PDF",
+                save_all=True,
+                append_images=list_rgb[1:],
+            )
             st.success(f"Berhasil membuat PDF **{len(list_rgb)} halaman**!")
-            st.download_button("⬇️ Download PDF", pdf_out.getvalue(), "gambar_ke_pdf.pdf", "application/pdf", use_container_width=True)
+            st.download_button(
+                "⬇️ Download PDF",
+                pdf_out.getvalue(),
+                "gambar_ke_pdf.pdf",
+                "application/pdf",
+                use_container_width=True,
+            )
     else:
-        pdf_to_img = st.file_uploader("Upload 1 file PDF", type=["pdf"], key="pdf2img")
+        pdf_to_img = st.file_uploader(
+            "Upload 1 file PDF", type=["pdf"], key="pdf2img"
+        )
         fmt_ex = st.selectbox("Format Output:", ["JPEG", "PNG"], key="fmt_ex")
         if pdf_to_img and st.button("🚀 Ekstrak PDF Jadi Gambar"):
             doc = pymupdf.open(stream=pdf_to_img.read(), filetype="pdf")
@@ -135,21 +237,45 @@ with tab3:
             with zipfile.ZipFile(zip_img, "w", zipfile.ZIP_DEFLATED) as zf:
                 for i, page in enumerate(doc):
                     pix = page.get_pixmap(dpi=150)
-                    zf.writestr(f"halaman_{i+1}.{fmt_ex.lower()}", pix.tobytes(fmt_ex.lower()))
+                    zf.writestr(
+                        f"halaman_{i+1}.{fmt_ex.lower()}",
+                        pix.tobytes(fmt_ex.lower()),
+                    )
             st.success(f"Berhasil mengekstrak **{len(doc)} halaman**!")
-            st.download_button("📦 Download Gambar (.ZIP)", zip_img.getvalue(), "pdf_ke_gambar.zip", "application/zip", use_container_width=True)
+            st.download_button(
+                "📦 Download Gambar (.ZIP)",
+                zip_img.getvalue(),
+                "pdf_ke_gambar.zip",
+                "application/zip",
+                use_container_width=True,
+            )
 
 with tab4:
-    aksi = st.radio("Pilih Alat PDF:", ["🔗 Gabung PDF", "🗜️ Compress PDF", "✂️ Hapus Halaman"], horizontal=True)
+    aksi = st.radio(
+        "Pilih Alat PDF:",
+        ["🔗 Gabung PDF", "🗜️ Compress PDF", "✂️ Hapus Halaman"],
+        horizontal=True,
+    )
     if aksi == "🔗 Gabung PDF":
-        pdfs = st.file_uploader("Upload minimal 2 PDF", type=["pdf"], accept_multiple_files=True, key="merge_pdf")
+        pdfs = st.file_uploader(
+            "Upload minimal 2 PDF",
+            type=["pdf"],
+            accept_multiple_files=True,
+            key="merge_pdf",
+        )
         if pdfs and len(pdfs) >= 2 and st.button("🚀 Gabungkan PDF"):
             writer = PdfWriter()
             for p in pdfs:
                 writer.append(p)
             out = io.BytesIO()
             writer.write(out)
-            st.download_button("⬇️ Download PDF Gabungan", out.getvalue(), "pdf_gabungan.pdf", "application/pdf", use_container_width=True)
+            st.download_button(
+                "⬇️ Download PDF Gabungan",
+                out.getvalue(),
+                "pdf_gabungan.pdf",
+                "application/pdf",
+                use_container_width=True,
+            )
     elif aksi == "🗜️ Compress PDF":
         p_comp = st.file_uploader("Upload 1 PDF", type=["pdf"], key="comp_pdf")
         if p_comp:
@@ -163,31 +289,3 @@ with tab4:
                 for img in page.images:
                     img.replace(img.image, quality=60)
             out_c = io.BytesIO()
-            writer.write(out_c)
-            baru_kb = len(out_c.getvalue()) / 1024
-            st.info(f"Ukuran Awal: **{awal_kb:.1f} KB** ➡️ Baru: **{baru_kb:.1f} KB**")
-            st.download_button("⬇️ Download PDF Terkompresi", out_c.getvalue(), "compressed.pdf", "application/pdf", use_container_width=True)
-    else:
-        p_cut = st.file_uploader("Upload 1 PDF", type=["pdf"], key="cut_pdf")
-        if p_cut:
-            reader = PdfReader(p_cut)
-            total_hal = len(reader.pages)
-            hapus_hal = st.multiselect("Pilih nomor halaman yang DIHAPUS:", list(range(1, total_hal + 1)))
-            if hapus_hal and st.button("✂️ Proses Hapus Halaman"):
-                writer = PdfWriter()
-                for idx in range(total_hal):
-                    if (idx + 1) not in hapus_hal:
-                        writer.add_page(reader.pages[idx])
-                out_cut = io.BytesIO()
-                writer.write(out_cut)
-                st.success(f"Sisa **{len(writer.pages)} halaman**.")
-                st.download_button("⬇️ Download PDF Baru", out_cut.getvalue(), "pdf_edited.pdf", "application/pdf", use_container_width=True)
-
-with tab5:
-    teks_qr = st.text_input("Masukkan Link atau Teks:", placeholder="https://contoh.com")
-    if teks_qr:
-        qr_img = qrcode.make(teks_qr)
-        qr_buf = io.BytesIO()
-        qr_img.save(qr_buf, format="PNG")
-        st.image(qr_buf.getvalue(), width=250)
-        st.download_button("⬇️ Download QR Code (.PNG)", qr_buf.getvalue(), "qrcode.png", "image/png")
